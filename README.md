@@ -118,6 +118,7 @@ ffmpeg -framerate 24 -start_number 1001 -i .\plates\shot.%04d.png -an -c:v libx2
 - `--window-size`: размер окна
 - `--overlap`: overlap окна
 - `--save-npz`: сохранять `npz`
+- `--save-exr`: сохранять `npz` и сразу конвертировать глубину в `EXR`-секвенцию с `Z` channel
 - `--no-conform-output`: не приводить скачанный depth-видео к параметрам исходника
 
 ## Что делает скрипт
@@ -127,6 +128,7 @@ ffmpeg -framerate 24 -start_number 1001 -i .\plates\shot.%04d.png -an -c:v libx2
 - предупреждает, если ролик не укладывается в ограничения модели
 - запускает `chenxwh/depthcrafter` на Replicate
 - скачивает `depth_video` и опционально `npz`
+- при `--save-exr` раскладывает `npz` в последовательность `frame_0000.exr`, `frame_0001.exr`, ... с float-каналом `Z`
 - если доступны `ffmpeg/ffprobe`, создает conformed depth-видео под параметры входника
 
 ## Источники

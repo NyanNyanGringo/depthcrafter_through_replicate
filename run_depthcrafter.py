@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import numpy as np
+import OpenEXR
 import replicate
 from dotenv import load_dotenv
 from replicate.exceptions import ReplicateError
@@ -93,6 +95,11 @@ def parse_args() -> argparse.Namespace:
         "--save-npz",
         action="store_true",
         help="Request NPZ output in addition to depth_video.",
+    )
+    parser.add_argument(
+        "--save-exr",
+        action="store_true",
+        help="Download NPZ and convert it to an EXR sequence with a float Z channel.",
     )
     parser.add_argument(
         "--no-conform-output",
@@ -309,7 +316,7 @@ def build_input_payload(
         "target_fps": args.target_fps,
         "window_size": args.window_size,
         "overlap": args.overlap,
-        "save_npz": args.save_npz,
+        "save_npz": args.save_npz or args.save_exr,
         "datast": args.dataset,
     }
     if args.seed is not None:
@@ -373,6 +380,32 @@ def output_url(file_output: Any) -> str | None:
         if isinstance(value, str):
             return value
     return None
+
+
+def export_npz_to_exr_sequence(npz_path: Path, exr_dir: Path) -> Path:
+    with np.load(npz_path) as data:
+        if "depth" not in data:
+            raise SystemExit(f"NPZ file does not contain a 'depth' array: {npz_path}")
+        depth = data["depth"]
+
+    if depth.ndim != 3:
+        raise SystemExit(
+            f"Expected depth array with shape [frames, height, width], got {depth.shape!r}"
+        )
+
+    exr_dir.mkdir(parents=True, exist_ok=True)
+
+    for frame_index, frame in enumerate(depth):
+        frame32 = np.ascontiguousarray(frame.astype(np.float32))
+        header = {
+            "compression": OpenEXR.ZIP_COMPRESSION,
+            "type": OpenEXR.scanlineimage,
+        }
+        output_path = exr_dir / f"frame_{frame_index:04d}.exr"
+        with OpenEXR.File(header, {"Z": frame32}) as exr:
+            exr.write(str(output_path))
+
+    return exr_dir
 
 
 def conform_output(
@@ -504,10 +537,15 @@ def main() -> int:
     if depth_url:
         print(f"Depth URL: {depth_url}")
 
-    if args.save_npz and output.get("npz") is not None:
+    if (args.save_npz or args.save_exr) and output.get("npz") is not None:
         npz_path = job_dir / f"{job_name}.npz"
         save_file_output(output["npz"], npz_path)
         saved_paths["npz"] = npz_path
+
+        if args.save_exr:
+            exr_dir = job_dir / f"{job_name}_exr"
+            export_npz_to_exr_sequence(npz_path, exr_dir)
+            saved_paths["exr_dir"] = exr_dir
 
     if input_path is not None and not args.no_conform_output:
         conformed_path = job_dir / f"{job_name}_depth_conformed.mp4"
@@ -533,7 +571,7 @@ def main() -> int:
             "guidance_scale": args.guidance_scale,
             "window_size": args.window_size,
             "overlap": args.overlap,
-            "save_npz": args.save_npz,
+            "save_npz": args.save_npz or args.save_exr,
             "datast": args.dataset,
             "seed": args.seed,
         },

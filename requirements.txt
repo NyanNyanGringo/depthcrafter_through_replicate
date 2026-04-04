@@ -1,2 +1,4 @@
+numpy>=2.0.0,<3.0.0
+OpenEXR>=3.4.0,<4.0.0
 replicate>=1.0.7,<2.0.0
 python-dotenv>=1.0.1,<2.0.0

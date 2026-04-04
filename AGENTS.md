@@ -1,41 +1,49 @@
 # AGENTS.md
 
-Этот файл фиксирует рабочие договоренности по репозиторию и пополняется по мере общения.
+This file records working conventions for the repository and is updated as the project evolves.
 
-## Текущий scope
+## Current scope
 
-- Используем `DepthCrafter` через `Replicate`, не локально.
-- Первый целевой сценарий: один ролик за запуск.
-- Секреты храним в `.env`.
-- Приоритет: получить depth-результат, максимально совпадающий с входным клипом по fps, длине и разрешению.
-- Для реального запуска на Replicate нужен положительный billing balance; пустой аккаунт вернул `402 Insufficient credit`.
+- We use `DepthCrafter` through `Replicate`, not local GPU inference.
+- The first production path is one clip per run.
+- Secrets live in `.env`.
+- Priority: get a depth result that matches the working input clip in fps, duration, and resolution as closely as possible.
+- A real Replicate run requires positive billing balance. An empty account returned `402 Insufficient credit`.
 
-## Принятые решения
+## Decisions
 
 ### 2026-04-05
 
-- Базовый язык обвязки: `Python`.
-- Базовый интерфейс: CLI-скрипт.
-- Предпочтительный вход для API: `mp4`, а не image sequence.
-- Если пользователь работает из Nuke, image sequence сначала собирается в video intermediate.
-- Для стабильности интеграции используем pinned модель Replicate:
+- Implementation language: `Python`
+- Interface: CLI script
+- Preferred API input: `mp4`, not image sequence
+- If the user works from Nuke, image sequence should first be rendered to a video intermediate
+- Pinned Replicate model:
   - `chenxwh/depthcrafter:1c9bfc62fd0750ddadeccf1af4cdef4d74a8a064debd8152ade87f3c9dc30d2b`
 
-## Ограничения, которые уже известны
+## Known constraints
 
-- У текущей версии Replicate `process_length <= 280`.
-- `target_fps` задается целым числом.
-- Для клипов длиннее лимита понадобится отдельная логика chunking/stitching, ее пока нет.
+- Current Replicate version supports `process_length <= 280`
+- `target_fps` is integer-only
+- Clips longer than the limit will need explicit chunking/stitching logic
 
-## Что поддерживаем сейчас
+## Supported now
 
-- Один локальный видеофайл или HTTPS URL на вход.
-- Скачивание `depth_video`.
-- Опциональное скачивание `npz`.
-- Пост-обработка `depth_video` через `ffmpeg`, если он доступен.
+- One local video file or HTTPS URL as input
+- Downloading `depth_video`
+- Optional downloading of `npz`
+- Optional conversion of `npz` into an `EXR` sequence with a float `Z` channel
+- Post-processing `depth_video` through `ffmpeg` when available
 
-## Ближайшие возможные расширения
+## Likely next extensions
 
-- Разбивка длинного клипа на overlap chunks с последующей склейкой depth.
-- Экспорт depth не только в `mp4`, но и обратно в image sequence.
-- Отдельный preset под Nuke pipeline.
+- Chunking and stitching for longer clips
+- Exporting depth back to image sequence formats
+- A dedicated preset for a Nuke pipeline
+
+## Git rule from user
+
+### 2026-04-05
+
+- When the user says `sokhranis` / `sohranis` / `sohranis` (`сохранись`), create a commit of the current state
+- Without explicit user approval, do not touch staged or unstaged git state and do not create commits
